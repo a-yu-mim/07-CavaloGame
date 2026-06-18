@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Resultado</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+<style>
+body {
+    background: url("./imagem.png") center/cover no-repeat;
+    background-size: 100% 100%;
+    margin: 0;
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-family: monospace;
+}
+
+.container {
+  width: 92%;
+  max-width: 1000px;
+  height: 90vh;
+  background: #ffffffdb;
+  padding: 28px;
+  border-radius: 14px;
+  border: 2px solid #d0d0d0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-sizing: border-box;
+}
+
+h1 {
+  text-align: center;
+  margin: 0;
+  font-size: 30px;
+}
+
+.podio {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 14px;
+  height: 170px;
+}
+
+.bloco {
+  width: 140px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 0;
+  font-weight: bold;
+  font-size: 14px;
+  border-radius: 14px;
+  border: 2px solid #d0d0d0;
+  box-shadow: 5px 5px 0 #cfcfcf;
+  transition: transform 0.2s ease;
+}
+
+.bloco:hover {
+  transform: translateY(-5px);
+}
+
+.primeiro {
+  height: 140px;
+  background: #ffd700;
+  font-size: 16px;
+}
+
+.segundo {
+  height: 105px;
+  background: #9e9e9e;
+}
+
+.terceiro {
+  height: 75px;
+  background: #8b5a2b;
+}
+
+.bloco div:first-child {
+  font-size: 22px;
+  margin-bottom: 6px;
+}
+
+.bloco div:last-child {
+  font-size: 13px;
+  opacity: 0.9;
+}
+
+.linha-dupla {
+  flex: 1;
+  display: flex;
+  gap: 16px;
+  min-height: 0;
+}
+
+.secao {
+  flex: 1;
+  border: 2px solid #d0d0d0;
+  border-radius: 12px;
+  box-shadow: 4px 4px 0 #cfcfcf;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  box-sizing: border-box;
+  gap: 8px;
+}
+
+.secao-titulo {
+  font-size: 12px;
+  font-weight: bold;
+  color: #777;
+  margin-bottom: 8px;
+}
+
+.item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px;
+  border: 2px solid #e0e0e0;
+  border-radius: 8px;
+  font-size: 14px;
+  margin-bottom: 6px;
+  box-sizing: border-box;
+}
+
+.item.eu {
+  background: #fff7d6;
+  border-color: #ffd36b;
+}
+
+.bola {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1px solid #bbb;
+  display: inline-block;
+  margin-right: 6px;
+  box-sizing: border-box;
+}
+
+#grafico-wrapper {
+  flex: 1;
+  min-height: 0;
+}
+
+canvas {
+  width: 100%;
+  height: 100%;
+}
+
+button {
+  padding: 10px;
+  font-size: 17px;
+  font-family: monospace;
+  border: 2px solid #cfcfcf;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+  box-shadow: 4px 4px 0 #cfcfcf;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+button:active {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0 #cfcfcf;
+}
+
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <h1>RESULTADO FINAL</h1>
+
+  <div class="podio" id="podio"></div>
+
+  <div class="linha-dupla">
+
+    <div class="secao">
+      <div class="secao-titulo">Evolução da corrida</div>
+      <div id="grafico-wrapper">
+        <canvas id="grafico"></canvas>
+      </div>
+    </div>
+
+    <div class="secao">
+      <div class="secao-titulo">Classificação</div>
+      <div id="ranking"></div>
+    </div>
+
+  </div>
+
+  <button onclick="novaCorrida()">Nova Corrida</button>
+
+</div>
+
+<script>
+
+let classificacao = JSON.parse(localStorage.getItem("ranking") || "[]");
+let indiceJogador = Number(localStorage.getItem("jogador"));
+let listaCavalos  = JSON.parse(localStorage.getItem("cavalos") || "null");
+
+let nomeJogador = "";
+if (listaCavalos != null && listaCavalos[indiceJogador] != null) {
+  nomeJogador = listaCavalos[indiceJogador].nome;
+}
+
+let ordemPodio = [
+  { indice: 1, classe: "segundo"  },
+  { indice: 0, classe: "primeiro" },
+  { indice: 2, classe: "terceiro" }
+];
+
+let posicoes = ["2º", "1º", "3º"];
+
+let htmlPodio = "";
+for (let i = 0; i < ordemPodio.length; i++) {
+  let cavalo = classificacao[ordemPodio[i].indice];
+  let nome = "—";
+  
+  if (cavalo != null) {
+    nome = cavalo.nome;
+  }
+
+  htmlPodio += "<div class='bloco " + ordemPodio[i].classe + "'>";
+  htmlPodio += "<div style='font-size:16px;font-weight:bold;'>" + posicoes[i] + "</div>";
+  htmlPodio += "<div>" + nome + "</div>";
+  htmlPodio += "</div>";
+}
+
+document.getElementById("podio").innerHTML = htmlPodio;
+
+
+let coresPosicao = ["#c9a800", "#909090", "#a0522d", "#4a90d9", "#e07b39", "#7cb87c", "#c06090"];
+
+let htmlRanking = "";
+for (let i = 0; i < classificacao.length; i++) {
+  let c = classificacao[i];
+
+  let destaque = "";
+  if (c.jogador == true || c.nome == nomeJogador) {
+    destaque = "eu";
+  }
+
+  let cor = coresPosicao[i];
+  if (cor == null) {
+    cor = "#888";
+  }
+
+  let tempo = "—";
+  if (c.tempoTotal != null) {
+    tempo = c.tempoTotal.toFixed(1) + "s";
+  }
+
+  htmlRanking += "<div class='item " + destaque + "'>";
+  htmlRanking += "<div><span class='bola' style='background:" + cor + "'></span>" + (i + 1) + "º " + c.nome + "</div>";
+  htmlRanking += "<div>" + tempo + "</div>";
+  htmlRanking += "</div>";
+}
+document.getElementById("ranking").innerHTML = htmlRanking;
+
+let distanciaMaxima = 0;
+for (let i = 0; i < classificacao.length; i++) {
+  let historico = classificacao[i].historico;
+  if (historico == null || historico.length == 0) {
+    continue;
+  }
+  let ultimo = historico[historico.length - 1];
+  if (ultimo > distanciaMaxima) {
+    distanciaMaxima = ultimo;
+  }
+}
+
+function prepararDados(historico) {
+  if (historico == null || historico.length < 2) {
+    return [];
+  }
+  let quantidade = 80;
+  let resultado  = [];
+  for (let i = 0; i < quantidade; i++) {
+    let indice = Math.round((i / (quantidade - 1)) * (historico.length - 1));
+    let porcentagem = 0;
+    if (distanciaMaxima > 0) {
+      porcentagem = (historico[indice] / distanciaMaxima) * 100;
+    }
+    resultado.push(porcentagem);
+  }
+  return resultado;
+}
+
+let rotulos = [];
+for (let i = 0; i < 80; i++) {
+  rotulos.push(i);
+}
+
+
+let conjuntos = [];
+for (let i = 0; i < classificacao.length; i++) {
+  let c = classificacao[i];
+
+  let corLinha = coresPosicao[i];
+  if (corLinha == null) {
+    corLinha = "#888";
+  }
+
+  let espessura = 1.5;
+  if (c.jogador == true || c.nome == nomeJogador) {
+    espessura = 3;
+  }
+
+  conjuntos.push({
+    label: c.nome,
+    data: prepararDados(c.historico),
+    borderColor: corLinha,
+    backgroundColor: "transparent",
+    borderWidth: espessura,
+    pointRadius: 0,
+    tension: 0.3
+  });
+}
+
+new Chart(document.getElementById("grafico"), {
+  type: "line",
+  data: { labels: rotulos, datasets: conjuntos },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    animation: { duration: 800, easing: "easeOutQuart" },
+    plugins: {
+      legend: {
+        position: "bottom",
+        labels: {
+          font: { family: "monospace", size: 11 },
+          usePointStyle: true,
+          pointStyle: "line",
+          boxWidth: 20,
+          padding: 10
+        }
+      },
+      tooltip: { enabled: false }
+    },
+    scales: {
+      x: { display: false },
+      y: { min: 0, max: 100, display: false }
+    }
+  }
+});
+
+function novaCorrida() {
+  localStorage.clear();
+  window.location.href = "pagina1.html";
+}
+
+</script>
+</body>
+</html>

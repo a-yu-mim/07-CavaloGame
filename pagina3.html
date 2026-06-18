@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Escolha seu Cavalo</title>
+
+<style>
+body {
+    background: url("./imagem.png") center/cover no-repeat;
+    background-size: 100% 100%;
+    margin: 0;
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items : center;
+    font-family: monospace;
+}
+
+    .container{
+      width: 460px;
+      height: 540px;
+      background: #ffffffdb;
+      padding: 30px;
+      border-radius:14px;
+      border:2px solid #d0d0d0;
+      box-sizing: border-box;
+      display:flex;
+      flex-direction:column;
+    }
+
+    h1{
+      text-align:center;
+      margin: 12px 0;
+      font-size:22px;
+    }
+
+    #descricao{
+      text-align:center;
+      margin-bottom:5px;
+      font-size:14px;
+    }
+
+    #lista{
+      flex:1;
+      display:grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap:12px;
+      padding:10px;
+    }
+
+    .card{
+      height:100px;
+      border:2px solid #d0d0d0;
+      box-shadow:4px 4px 0 #cfcfcf;
+      border-radius:12px;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      justify-content:center;
+      cursor:pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      background:#fff;
+      user-select:none;
+    }
+
+    .card:hover{
+      transform: scale(1.07);
+      box-shadow:6px 6px 0 #cfcfcf;
+    }
+
+    .card:active{
+      transform: scale(1.02);
+      box-shadow:2px 2px 0 #cfcfcf;
+    }
+
+    .bola{
+      width:50px;
+      height:50px;
+      border-radius:50%;
+      margin:10px;
+    }
+
+    .nome{
+      font-size:14px;
+      text-align:center;
+    }
+
+    button{
+      padding: 10px;
+      font-size: 17px;
+      border: 2px solid #cfcfcf;
+      background: #fff;
+      cursor: pointer;
+      font-family: monospace;
+      box-shadow: 4px 4px 0 #cfcfcf;
+    }
+
+    button:active{
+      transform: translate(2px,2px);
+      box-shadow:2px 2px 0 #cfcfcf;
+    }
+
+    .bt-voltar{
+      margin-top:12px;
+      width:100%;
+    }
+
+  </style>
+</head>
+
+<body>
+
+  <div class="container">
+
+    <h1>ESCOLHA SEU CAVALO</h1>
+
+    <div id="descricao">
+      Clique para selecionar
+    </div>
+
+    <div id="lista"></div>
+
+    <button class="bt-voltar" onclick="voltar()">Voltar</button>
+
+  </div>
+
+  <script>
+
+    let cavalos = JSON.parse(localStorage.getItem("cavalos") || "null");
+    let lista = document.getElementById("lista");
+
+    if(!cavalos){
+      lista.innerHTML = "<div style='text-align:center;padding:10px'>Nenhum cavalo cadastrado</div>";
+    } else {
+
+      for(let i = 0; i < cavalos.length; i++){
+        let c = cavalos[i];
+
+        lista.innerHTML += `
+          <div class="card" onclick="selecionar(${i})">
+            <div class="bola" style="background:${c.cor}"></div>
+            <div class="nome">${c.nome || "Cavalo " + (i+1)}</div>
+          </div>
+        `;
+      }
+    }
+
+  function selecionar(i){
+  localStorage.setItem("jogador", i);
+
+  setTimeout(function(){
+    window.location.href = "pagina4.html";
+  }, 100); 
+  }
+
+  function voltar(){
+    window.location.href = "pagina2.html";
+  }
+
+  </script>
+
+</body>
+</html>

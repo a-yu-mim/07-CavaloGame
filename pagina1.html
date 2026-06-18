@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pagina 1</title>
+
+<style>
+body {
+    background: url("./imagem.png") center/cover no-repeat;
+    background-size: 100% 100%;
+    margin: 0;
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-family: monospace;
+}
+
+.container{
+    width: 409px;
+    height: 440px;
+    background: #ffffffdb;
+    padding: 50px 40px;
+    border-radius:14px;
+    border:2px solid #d0d0d0;
+    box-sizing: border-box;
+}
+
+h1{
+    text-align: center;
+    margin: 20px 0px 28px 0px;
+    font-size: 25px;
+}
+
+.campo{
+    margin-bottom:15px;
+}
+
+label{
+    display: block;
+    margin-bottom: 5px;
+    font-size: 15px;
+    margin: 10px 0px;
+}
+
+input{
+    width:100%;
+    padding:10px;
+    border:2px solid #d0d0d0;
+    border-radius:8px;
+    font-family: monospace;
+    box-sizing: border-box;
+}
+
+button{
+    width: 100%;
+    padding: 10px;
+    font-size: 17px;
+    margin-top: 22px;
+    border: 2px solid #cfcfcf;
+    background: #fff;
+    cursor: pointer;
+    font-family: monospace;
+    box-shadow: 4px 4px 0 #cfcfcf;
+}
+
+button:active{
+    transform: translate(2px,2px);
+    box-shadow:2px 2px 0 #cfcfcf;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+    <h1>CORRIDA DE CAVALOS</h1>
+
+    <div class="campo">
+        <label>Quantidade de Cavalos: </label>
+        <input type="number" id="ipt_qtd">
+    </div>
+
+    <div class="campo">
+        <label>Quantidade de Voltas: </label>
+        <input type="number" id="ipt_voltas">
+    </div>
+
+    <button onclick="continuar()">CONTINUAR</button>
+</div>
+
+<script>
+function continuar(){
+    let qtd = Number(ipt_qtd.value);
+    let voltas = Number(ipt_voltas.value);
+
+    if(qtd < 2 || qtd > 6){
+        alert("A corrida deve ter entre 2 e 6 cavalos.");
+        return;
+    }
+
+    if(voltas < 1){
+        alert("Informe pelo menos 1 volta.");
+        return;
+    }
+
+    localStorage.setItem("qtd", qtd);
+    localStorage.setItem("voltas", voltas);
+
+    window.location.href = "pagina2.html";
+}
+</script>

@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Corrida de Cavalos 3D</title>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  overflow: hidden;
+  font-family: Arial, sans-serif;
+  background: #000;
+}
+
+#mundo {
+  position: fixed;
+  inset: 0;
+}
+
+#hud {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  background: rgba(0,0,0,0.55);
+  color: #fff;
+  padding: 10px 16px;
+  border-radius: 10px;
+  font-size: 15px;
+  line-height: 1.7;
+  pointer-events: none;
+}
+
+#hud .bold {
+  font-weight: bold;
+  font-size: 17px;
+}
+
+#placar {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  background: rgba(0,0,0,0.55);
+  color: #fff;
+  padding: 10px 14px;
+  border-radius: 10px;
+  min-width: 160px;
+  font-size: 13px;
+}
+
+#placar .titulo {
+  font-weight: bold;
+  font-size: 15px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid rgba(255,255,255,0.3);
+  padding-bottom: 4px;
+}
+
+.linhaPlacar {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 0;
+}
+
+.linhaPlacar.jogador {
+  color: #ffe066;
+  font-weight: bold;
+}
+
+#controles {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.botao {
+  padding: 14px 36px;
+  border-radius: 12px;
+  font-size: 18px;
+  font-weight: bold;
+  cursor: pointer;
+  user-select: none;
+  border: none;
+}
+
+.verde {
+  background: #2e7d32;
+  color: #fff;
+}
+
+.laranja {
+  background: #e65100;
+  color: #fff;
+}
+
+#telaFim {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#telaFim .caixa {
+  background: #fff;
+  padding: 32px 40px;
+  border-radius: 16px;
+  text-align: center;
+  font-size: 20px;
+  line-height: 2;
+}
+
+#telaFim .titulo {
+  font-size: 26px;
+  font-weight: bold;
+  margin-bottom: 8px;
+}
+
+.escondido {
+  display: none !important;
+}
+
+.legenda {
+  position: absolute;
+  transform: translate(-50%, -120%);
+  pointer-events: none;
+  padding: 3px 8px;
+  background: rgba(255,255,255,0.85);
+  border-radius: 6px;
+  font-weight: bold;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+#containerLegendas {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+  </style>
+</head>
+<body>
+
+  <div id="mundo"><canvas id="tela"></canvas></div>
+  <div id="containerLegendas"></div>
+
+  <div id="hud">
+    <div class="bold">Volta <span id="volta">1</span> / <span id="totalVoltas">3</span></div>
+    <div>Posição: <span id="posicao">1</span>º</div>
+  </div>
+
+  <div id="placar">
+    <div class="titulo">Placar</div>
+    <div id="listaPlacar"></div>
+  </div>
+
+  <div id="controles">
+    <div id="botaoAcelerar" class="botao verde">Acelerar</div>
+  </div>
+
+  <div id="telaFim" class="escondido">
+    <div class="caixa">
+      <div class="titulo">🏁 Corrida Finalizada!</div>
+      <div>Você terminou em <strong><span id="posFinal">1</span>º lugar</strong></div>
+      <br>
+      <div id="botaoReiniciar" class="botao laranja">Correr de Novo</div>
+    </div>
+  </div>
+
+<script>
+
+let qtdCavalos   = Number(localStorage.getItem("qtd"))    || 4;
+let totalVoltas  = Number(localStorage.getItem("voltas")) || 3;
+let jogadorIndex = Number(localStorage.getItem("jogador")) || 0;
+let dadosCavalos = JSON.parse(localStorage.getItem("cavalos") || "null");
+
+if (dadosCavalos == null) {
+  dadosCavalos = [
+    { nome: "Você",    cor: "#6b3e1f" },
+    { nome: "Trovão",  cor: "#eeeeee" },
+    { nome: "Sombra",  cor: "#2a1a0a" },
+    { nome: "Dourado", cor: "#d4a373" },
+  ];
+  qtdCavalos = 4;
+}
+
+//------------------------------------------------------
+//      Scene = mundo
+//      camera = o que vê 
+//      tela = elemento HTML onde pode desenha
+//      renderer = o que desenha o mundo = <canvas>
+// -------------------------------------------------------
+
+let mundo = new THREE.Scene(); 
+  mundo.background = new THREE.Color(0x7ec0ee);  // (céu) 0x para avisar que é hexadecimal
+  mundo.fog = new THREE.Fog(0x7ec0ee, 100, 300);  // (névoa)
+  mundo.add(new THREE.AmbientLight(0xffffff, 0.8));
+
+
+let camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.1, 3000);
+// abertura, proporção (para não distorcer a imagem), mínima, máxima
+
+
+let tela = document.getElementById("tela");
+  tela.width = window.innerWidth;
+  tela.height = window.innerHeight;
+let renderer = new THREE.WebGLRenderer({ canvas: tela });
+renderer.setPixelRatio(window.devicePixelRatio);
+
+
+let sol = new THREE.DirectionalLight(0xfff2cc, 0.8);
+  sol.position.x = 50;
+  sol.position.y = 100;
+  sol.position.z = 0;
+  mundo.add(sol);
+
+let gramado = new THREE.Mesh(
+  new THREE.PlaneGeometry(600, 600),
+  new THREE.MeshLambertMaterial({ color: 0x3e8e41 }));
+  gramado.rotation.x = -Math.PI / 2 ;  // => 1.57 radianos = 90º
+  mundo.add(gramado);
+
+let larguraDaPista = 16;
+let raio = 70;
+let raioInterno = raio - (larguraDaPista / 2);
+let raioExterno = raio + (larguraDaPista / 2);
+
+let pista = new THREE.Mesh(
+  new THREE.RingGeometry(raioInterno, raioExterno, 60),
+  new THREE.MeshLambertMaterial({ color: 0x8b5a2b }));
+  pista.rotation.x = -Math.PI / 2;
+  pista.position.y = 0.01;
+  pista.position.z = 0;
+  mundo.add(pista);
+
+let faixaChegada = new THREE.Mesh(
+  new THREE.PlaneGeometry(larguraDaPista, 2),
+  new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  faixaChegada.rotation.x = -Math.PI / 2;
+  faixaChegada.position.x = raio;
+  faixaChegada.position.y = 0.05;
+  faixaChegada.position.z = 0;
+  mundo.add(faixaChegada);
+
+
+function criarCerca(raio) {
+  let grupoPoste = new THREE.Group();
+
+  for (let i = 0; i < 40; i++) {
+    let angulo = (i / 40) * Math.PI * 2;
+    let poste  = new THREE.Mesh(
+      new THREE.BoxGeometry(0.3, 1.8, 0.3), 
+      new THREE.MeshLambertMaterial({ color: 0x8b5a2b }));
+
+      poste.position.x = Math.cos(angulo) * raio;
+      poste.position.y = 0.9;
+      poste.position.z = Math.sin(angulo) * raio;
+      grupoPoste.add(poste);
+  }
+  return grupoPoste;
+}
+mundo.add(criarCerca(raioExterno + 2));
+mundo.add(criarCerca(raioInterno - 2));
+
+
+function criarArvore() {
+  let arvore = new THREE.Group();
+  let tronco = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.3, 0.4, 2, 6),
+    new THREE.MeshLambertMaterial({ color: 0x6b3e1f })
+  );
+  tronco.position.x = 0;
+  tronco.position.y = 1;
+  tronco.position.z = 0;
+  arvore.add(tronco);
+
+  let copa = new THREE.Mesh(
+    new THREE.ConeGeometry(2, 4, 6),
+    new THREE.MeshLambertMaterial({ color: 0x2e7d32 })
+  );
+  copa.position.x = 0;
+  copa.position.y = 4;
+  copa.position.z = 0;
+  arvore.add(copa);
+
+  return arvore;
+}
+
+for (let i = 0; i < 40; i++) {
+  let x, z;
+  do {
+    x = (Math.random() - 0.5) * 400;
+    z = (Math.random() - 0.5) * 300;
+  } while (Math.sqrt((x * x) + (z * z)) < raio + larguraDaPista / 2 + 8);
+
+  let arvore = criarArvore();
+  arvore.position.x = x;
+  arvore.position.y = 0;
+  arvore.position.z = z;
+  mundo.add(arvore);
+}
+
+
+function criarCavalo(cor) {
+  let cavalo = new THREE.Group();
+  let matClaro = new THREE.MeshLambertMaterial({ color: cor, flatShading: true });
+  let matEscuro = new THREE.MeshLambertMaterial({ color: 0x222222, flatShading: true });
+
+  let corpo = new THREE.Mesh(
+    new THREE.BoxGeometry(1.4, 1.1, 2.6), matClaro);
+    corpo.position.y = 1.7;
+    cavalo.add(corpo);
+
+  let pescoco = new THREE.Mesh(
+    new THREE.BoxGeometry(0.6, 1.0, 0.6), matClaro);
+    pescoco.position.x = 0;
+    pescoco.position.y = 2.35;
+    pescoco.position.z = 1.1;
+    pescoco.rotation.x = -0.35;
+    cavalo.add(pescoco);
+
+  let cabeca = new THREE.Mesh(
+    new THREE.BoxGeometry(0.8, 0.7, 1.3), matClaro);
+    cabeca.position.x = 0;
+    cabeca.position.y = 2.85;
+    cabeca.position.z = 1.75;
+    cavalo.add(cabeca);
+
+    
+  let rabo = new THREE.Mesh(
+    new THREE.BoxGeometry(0.3, 0.4, 1), matEscuro);
+    rabo.position.x = 0;
+    rabo.position.y = 1.8;
+    rabo.position.z = -1.6;
+    rabo.rotation.x = 0.5;
+    cavalo.add(rabo);
+
+  // Perna dianteira direita
+  let pivo0 = new THREE.Group();
+  pivo0.position.x =  0.5;
+  pivo0.position.y =  1.2;
+  pivo0.position.z =  1.0;
+  let perna0 = new THREE.Mesh(
+    new THREE.BoxGeometry(0.35, 1.4, 0.35), matClaro);
+    perna0.position.y = -0.7;
+    pivo0.add(perna0);
+    cavalo.add(pivo0);
+
+  // Perna dianteira esquerda
+  let pivo1 = new THREE.Group();
+  pivo1.position.x = -0.5;
+  pivo1.position.y =  1.2;
+  pivo1.position.z =  1.0;
+  let perna1 = new THREE.Mesh(
+    new THREE.BoxGeometry(0.35, 1.4, 0.35), matClaro);
+    perna1.position.y = -0.7;
+    pivo1.add(perna1);
+    cavalo.add(pivo1);
+
+  // Perna traseira direita
+  let pivo2 = new THREE.Group();
+  pivo2.position.x =  0.5;
+  pivo2.position.y =  1.2;
+  pivo2.position.z = -1.0;
+  let perna2 = new THREE.Mesh(
+    new THREE.BoxGeometry(0.35, 1.4, 0.35), matClaro);
+    perna2.position.y = -0.7;
+    pivo2.add(perna2);
+    cavalo.add(pivo2);
+
+  // Perna traseira esquerda
+  let pivo3 = new THREE.Group();
+  pivo3.position.x = -0.5;
+  pivo3.position.y =  1.2;
+  pivo3.position.z = -1.0;
+  let perna3 = new THREE.Mesh(
+    new THREE.BoxGeometry(0.35, 1.4, 0.35), matClaro);
+    perna3.position.y = -0.7;
+    pivo3.add(perna3);
+    cavalo.add(pivo3);
+
+  cavalo.pernas = [pivo0, pivo1, pivo2, pivo3];
+  cavalo.corpo  = corpo;
+  return cavalo;
+}
+
+
+let cavalos = [];
+
+for (let i = 0; i < qtdCavalos; i++) {
+  let corTexto  = dadosCavalos[i].cor || "#888888";
+  let corNumero = parseInt(corTexto.replace("#", "0x"));
+  let modelo    = criarCavalo(corNumero);
+  mundo.add(modelo);
+
+  let faixaInicial = i - (qtdCavalos - 1) / 2;
+
+  let novoCavalo = {};
+  novoCavalo.modelo        = modelo;
+  novoCavalo.nome          = dadosCavalos[i].nome || ("Cavalo " + (i + 1));
+  novoCavalo.velocidade    = 0;
+  novoCavalo.faixa         = faixaInicial;
+  novoCavalo.faixaAlvo     = faixaInicial;
+  novoCavalo.angulo        = -0.05 - i * 0.03;
+  novoCavalo.volta         = 1;
+  novoCavalo.distancia     = 0;
+  novoCavalo.passouMetade  = false;
+  novoCavalo.terminou      = false;
+  novoCavalo.tempoFim      = null;
+
+  if (i == jogadorIndex) {
+    novoCavalo.jogador = true;
+    novoCavalo.velocidadeMaxima = 0.025;
+  } else {
+    novoCavalo.velocidadeMaxima = 0.015 + Math.random() * 0.015;
+    novoCavalo.jogador = false;
+  }
+
+  cavalos[i] = novoCavalo;
+}
+
+
+function posicionarCavalo(cavalo) {
+  let raioFaixa = raio + cavalo.faixa * 2.5;
+  cavalo.modelo.position.x = Math.cos(cavalo.angulo) * raioFaixa;
+  cavalo.modelo.position.z = Math.sin(cavalo.angulo) * raioFaixa;
+  let tx = -Math.sin(cavalo.angulo);
+  let tz =  Math.cos(cavalo.angulo);
+  cavalo.modelo.rotation.y = Math.atan2(tx, tz);
+  cavalo.faixa += (cavalo.faixaAlvo - cavalo.faixa) * 0.05;
+}
+
+for (let i = 0; i < cavalos.length; i++) {
+  posicionarCavalo(cavalos[i]);
+}
+
+
+let htmlLegendas = ""; //legenda dos nomes
+for (let i = 0; i < cavalos.length; i++) {
+  if (!cavalos[i].jogador) {
+    htmlLegendas += "<div class='legenda' id='legenda" + i + "'>" + cavalos[i].nome + "</div>";
+  }
+}
+document.getElementById("containerLegendas").innerHTML = htmlLegendas;
+
+
+
+let tempoAceleracao = 0;
+let botaoAcelerar = document.getElementById("botaoAcelerar");
+
+  botaoAcelerar.onclick = function () {
+    let limite = jogador.velocidadeMaxima;
+    let impulso = 0.01 + Math.random() * 0.02; 
+    jogador.velocidade += impulso;
+
+    tempoAceleracao = 0.0001;
+  };
+
+// "Hud" (Placar 2.0)
+let elVolta       = document.getElementById("volta");
+let elTotalVoltas = document.getElementById("totalVoltas");
+let elPosicao     = document.getElementById("posicao");
+let elListaPlacar = document.getElementById("listaPlacar");
+let elTelaFim     = document.getElementById("telaFim");
+let textoPosicaoFinal    = document.getElementById("posFinal");
+
+elTotalVoltas.textContent = totalVoltas;
+
+let placarCongelado = [];
+for (let i = 0; i < cavalos.length; i++) {
+  placarCongelado[i] = null;
+}
+
+
+let rodando = true;
+let tempo   = 0;
+let jogador = cavalos[jogadorIndex];
+
+podeCorrer = false;
+
+function loop() {
+  setTimeout(function(){
+  podeCorrer = true;
+  }, 1000);
+
+  requestAnimationFrame(loop);
+  tempo += 0.016;
+
+  if (rodando && podeCorrer) {
+    jogador.velocidade *= 0.95;
+
+    if (jogador.velocidade < 0.002) {
+      jogador.velocidade = 0;
+    }
+
+    // NPCs: aceleram sozinhos com troca de faixa aleatória
+    for (let i = 0; i < cavalos.length; i++) {
+      let c = cavalos[i];
+      
+      if (!c.jogador) {
+        c.velocidade += (c.velocidadeMaxima - c.velocidade) * 0.02;
+        c.velocidade += (Math.random() - 0.5) * 0.05;
+
+        if (Math.random() < 0.02) {
+          c.faixaAlvo = (Math.random() * 3) - 1.5;
+        }
+
+      } else {
+        c.velocidade += (c.velocidadeMaxima - c.velocidade) * 0.04;
+      }
+    }
+
+    // Atualiza posição, voltas e animação de cada cavalo
+    for (let i = 0; i < cavalos.length; i++) {
+      let c = cavalos[i];
+
+      c.angulo    += c.velocidade;
+      c.distancia += c.velocidade;
+
+      
+  // gravar histórico para o gráfico
+      if (!c.historico) {
+        c.historico = [];
+      }
+      c.historico.push(c.distancia);
+
+
+      let normalizarAngulo = c.angulo % (Math.PI * 2);
+      if (normalizarAngulo < 0) {
+        normalizarAngulo += (Math.PI * 2);
+      }
+
+      if (normalizarAngulo > Math.PI * 0.7 && normalizarAngulo < Math.PI * 1.3) {
+        c.passouMetade = true;
+      }
+
+      // Cruzou a linha de chegada
+      if (c.passouMetade && normalizarAngulo < 0.1) {
+        c.volta++;
+        c.passouMetade = false;
+
+        if (!c.terminou && c.volta > totalVoltas) {
+          c.terminou = true;
+          c.tempoFim = tempo;
+
+          if (c.jogador) {
+            textoPosicaoFinal.textContent = elPosicao.textContent;
+            elTelaFim.classList.remove("escondido");
+          }
+        }
+      }
+
+      posicionarCavalo(c);
+
+    // Cavalo que terminou para de animar
+      if (c.terminou) {
+        c.velocidade = 0;
+      }
+
+    // Animação das pernas e corpo
+      let fase = Math.sin(tempo * 18 + c.distancia * 25);
+      let amp  = 0.7 * (c.velocidade / 0.022);
+
+      c.modelo.pernas[0].rotation.x =  fase * amp;
+      c.modelo.pernas[1].rotation.x = -fase * amp;
+      c.modelo.pernas[2].rotation.x = -fase * amp;
+      c.modelo.pernas[3].rotation.x =  fase * amp;
+
+      c.modelo.corpo.rotation.x = fase * 0.06 * amp;
+      c.modelo.position.y = Math.abs(fase) * 0.08 * amp;
+    }
+
+    let ordenados = [];
+    for (let i = 0; i < cavalos.length; i++) {
+      ordenados[i] = cavalos[i];
+    }
+
+    // Ordena por distância
+    for (let i = 0; i < ordenados.length; i++) {
+      for (let j = i + 1; j < ordenados.length; j++) {
+        if (ordenados[j].distancia > ordenados[i].distancia) {
+          let temp    = ordenados[i];
+          ordenados[i] = ordenados[j];
+          ordenados[j] = temp;
+        }
+      }
+    }
+
+    // Congela a linha do placar quando o cavalo termina
+    for (let i = 0; i < ordenados.length; i++) {
+      let c   = ordenados[i];
+      let idx = cavalos.indexOf(c);
+
+      if (c.terminou && placarCongelado[idx] == null) {
+        let posicao = i + 1;
+        let classe;
+        if (c.jogador) {
+          classe = "linhaPlacar jogador";
+        } else {
+          classe = "linhaPlacar";
+        }
+        placarCongelado[idx] = "<div class='" + classe + "'>"
+          + "<div>" + posicao + "º " + c.nome + "</div>"
+          + "<div>🏁</div>"
+          + "</div>";
+      }
+    }
+
+    // Atualiza HUD
+    elPosicao.textContent = ordenados.indexOf(jogador) + 1;
+    let voltaJogador = jogador.volta;
+    if (voltaJogador > totalVoltas) {
+      voltaJogador = totalVoltas;
+    }
+    elVolta.textContent = voltaJogador;
+
+    // Monta placar: congelados em cima, ao vivo embaixo
+    let congelados = "";
+    let aoVivo     = "";
+    for (let i = 0; i < ordenados.length; i++) {
+      let c   = ordenados[i];
+      let idx = cavalos.indexOf(c);
+
+      if (placarCongelado[idx] != null) {
+        congelados += placarCongelado[idx];
+      } else {
+        let classe;
+        if (c.jogador) {
+          classe = "linhaPlacar jogador";
+        } else {
+          classe = "linhaPlacar";
+        }
+        let voltas = c.volta;
+        if (voltas > totalVoltas) {
+          voltas = totalVoltas;
+        }
+        aoVivo += "<div class='" + classe + "'>"
+          + "<div>" + (i + 1) + "º " + c.nome + "</div>"
+          + "<div>V" + voltas + "</div>"
+          + "</div>";
+      }
+    }
+    elListaPlacar.innerHTML = congelados + aoVivo;
+
+    // Para quando 3 terminarem
+    let quantosTerminaram = 0;
+    for (let i = 0; i < cavalos.length; i++) {
+      if (cavalos[i].terminou) {
+        quantosTerminaram++;
+      }
+    }
+
+    if (quantosTerminaram >= 3) {
+      rodando = false;
+
+      // Ordena pelo tempo de chegada para salvar o ranking
+  let cavalosRestantes = cavalos.slice();
+  let ranking = [];
+
+    while (cavalosRestantes.length > 0) {
+
+      let melhorIndice = 0;
+
+      for (let i = 1; i < cavalosRestantes.length; i++) {
+
+        let tempoCandidato;
+        if (cavalosRestantes[i].tempoFim != null) {
+          tempoCandidato = cavalosRestantes[i].tempoFim;
+        } else {
+          tempoCandidato = Infinity;
+        }
+
+        let tempoMelhor;
+        if (cavalosRestantes[melhorIndice].tempoFim != null) {
+          tempoMelhor = cavalosRestantes[melhorIndice].tempoFim;
+        } else {
+          tempoMelhor = Infinity;
+        }
+
+        if (tempoCandidato < tempoMelhor) {
+          melhorIndice = i;
+        }
+      }
+
+      ranking.push(cavalosRestantes[melhorIndice]);
+      cavalosRestantes.splice(melhorIndice, 1);
+    }
+
+
+      let rankingFinal = [];
+      for (let i = 0; i < ranking.length; i++) {
+        let entrada = {};
+        entrada.nome       = ranking[i].nome;
+        entrada.tempoTotal = ranking[i].tempoFim;
+        entrada.jogador    = ranking[i].jogador;
+        entrada.cor        = ranking[i].cor;
+        entrada.historico  = ranking[i].historico || [];
+        rankingFinal[i]    = entrada;
+      }
+      localStorage.setItem("ranking", JSON.stringify(rankingFinal));
+
+      setTimeout(function() { window.location.href = "pagina5.html"; }, 700);
+    }
+  }
+
+  // Câmera atrás do cavalo
+  let tx = -Math.sin(jogador.angulo);
+  let tz =  Math.cos(jogador.angulo);
+
+  let comprimento = Math.sqrt(tx * tx + tz * tz);
+  tx = tx / comprimento;
+  tz = tz / comprimento;
+
+  let ladoX = Math.cos(jogador.angulo + Math.PI / 2) * 2;
+  let ladoZ = Math.sin(jogador.angulo + Math.PI / 2) * 2;
+
+  let camAlvoX = jogador.modelo.position.x - tx * 9 + ladoX;
+  let camAlvoZ = jogador.modelo.position.z - tz * 9 + ladoZ;
+
+  camera.position.x += (camAlvoX - camera.position.x) * 0.06;
+  camera.position.z += (camAlvoZ - camera.position.z) * 0.06;
+  camera.position.y = 3;
+
+  camera.lookAt(jogador.modelo.position.x, 1.5, jogador.modelo.position.z);
+
+  // Legendas dos NPCs
+  for (let i = 0; i < cavalos.length; i++) {
+    let elemento = document.getElementById("legenda" + i);
+    if (!elemento) continue;
+
+    let c = cavalos[i];
+
+    let vetor = new THREE.Vector3(c.modelo.position.x, 3.6, c.modelo.position.z);
+    vetor.project(camera);
+
+    if (vetor.z > 1) {
+      elemento.style.display = "none";
+    } else {
+      elemento.style.left    = ((vetor.x * 0.5 + 0.5) * innerWidth) + "px";
+      elemento.style.top     = ((-vetor.y * 0.5 + 0.5) * innerHeight) + "px";
+      elemento.style.display = "block";
+    }
+  }
+
+  renderer.render(mundo, camera);
+}
+loop();
+
+
+window.onresize = function() {
+  tela.width  = innerWidth;
+  tela.height = innerHeight;
+  camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 600);
+};
+</script>
+</body>
+</html>
