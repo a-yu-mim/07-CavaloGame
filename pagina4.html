@@ -680,19 +680,17 @@ function loop() {
       }
     }
 
-    if (quantosTerminaram >= 3) {
+    if (quantosTerminaram >= Math.min(3, cavalos.length)) {
       rodando = false;
 
-      // Ordena pelo tempo de chegada para salvar o ranking
-  let cavalosRestantes = cavalos.slice();
-  let ranking = [];
+    // Ordena pelo tempo de chegada para salvar o ranking
+    let cavalosRestantes = cavalos.slice();
+    let ranking = [];
 
     while (cavalosRestantes.length > 0) {
-
       let melhorIndice = 0;
-
+      
       for (let i = 1; i < cavalosRestantes.length; i++) {
-
         let tempoCandidato;
         if (cavalosRestantes[i].tempoFim != null) {
           tempoCandidato = cavalosRestantes[i].tempoFim;
@@ -743,7 +741,6 @@ function loop() {
 
   let ladoX = 0;
   let ladoZ = 0;
-
   let camAlvoX = jogador.modelo.position.x - tx * 14;
   let camAlvoZ = jogador.modelo.position.z - tz * 14;
 
@@ -751,13 +748,11 @@ function loop() {
   camera.position.z += (camAlvoZ - camera.position.z) * 0.06;
   camera.position.y = 7;
 
-  camera.lookAt(
-    jogador.modelo.position.x + tx * 8, 2,jogador.modelo.position.z + tz * 8
-  );
-
+  camera.lookAt( jogador.modelo.position.x + tx * 8, 2,jogador.modelo.position.z + tz * 8 );
   renderer.render(mundo, camera);
 }
-  loop();
+
+loop();
 
 window.onresize = function() {
   tela.width  = innerWidth;
